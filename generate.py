@@ -68,3 +68,130 @@ def get_weather():
 
 def get_events():
     ical_url = os.environ.get("ICAL_URL", "").strip()
+    if not ical_url:
+        return [], []
+    resp = requests.get(ical_url, timeout=20)
+    cal = icalendar.Calendar.from_ical(resp.content)
+    today = NOW.date()
+    tomorrow = today + timedelta(days=1)
+
+    def fetch_day(target_date):
+        events = recurring_ical_events.of(cal).at(target_date)
+        items = []
+        for ev in events:
+            summary = str(ev.get("SUMMARY", "無標題"))
+            dtstart = ev.get("DTSTART").dt
+            if isinstance(dtstart, datetime):
+                dt_local = dtstart.astimezone(TZ)
+                time_str = dt_local.strftime("%H:%M")
+                sort_key = dt_local.strftime("%H:%M")
+            else:
+                time_str = "全天"
+                sort_key = "00:00"
+            items.append((sort_key, time_str, summary))
+        items.sort(key=lambda x: x[0])
+        return [(t, s) for _, t, s in items]
+
+    return fetch_day(today), fetch_day(tomorrow)
+
+def load_font(path, size):
+    return ImageFont.truetype(path, size)
+
+def draw_dashboard(width, height, filename, weather, today_ev, tomorrow_ev):
+    img = Image.new("L", (width, height), 255)
+    draw = ImageDraw.Draw(img)
+
+    weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+    date_str = f"{NOW.strftime('%Y / %m / %d')}  {weekdays[NOW.weekday()]}"
+    update_str = f"更新時間 {NOW.strftime('%H:%M')}"
+
+    f_title = load_font(FONT_BOLD, 56)
+    f_huge = load_font(FONT_BOLD, 110)
+    f_sub = load_font(FONT_BOLD, 38)
+    f_body = load_font(FONT_REG, 34)
+    f_small = load_font(FONT_REG, 26)
+
+    is_landscape = width > height
+    margin = 60
+
+    # 頂部日期與更新時間
+    draw.text((margin, 45), date_str, font=f_title, fill=0)
+    draw.text((width - margin - 210, 65), update_str, font=f_small, fill=80)
+    draw.line([(margin, 130), (width - margin, 130)], fill=0, width=4)
+
+    if is_landscape:
+        # 左側天氣區塊，右側行事曆區塊
+        split_x = 560
+        draw.line([(split_x, 160), (split_x, height - margin)], fill=160, width=2)
+
+        # 天氣
+        draw.text((margin, 170), "嘉義市天氣", font=f_sub, fill=60)
+        draw.text((margin, 230), f"{weather['temp']}°C", font=f_huge, fill=0)
+        draw.text((margin, 375), weather["desc"], font=f_title, fill=0)
+        draw.text((margin, 470), f"體感溫度：{weather['feels']}°C", font=f_body, fill=40)
+        draw.text((margin, 530), f"今日溫差：{weather['min']}°C - {weather['max']}°C", font=f_body, fill=40)
+        draw.text((margin, 590), f"降雨機率：{weather['rain']}%", font=f_body, fill=40)
+
+        # 行事曆
+        cal_x = split_x + 50
+        y = 170
+        draw.text((cal_x, y), "今日行程", font=f_sub, fill=0)
+        y += 65
+        if not today_ev:
+            draw.text((cal_x, y), "今日無排定行程", font=f_body, fill=100)
+            y += 60
+        else:
+            for t, s in today_ev[:7]:
+                draw.text((cal_x, y), f"{t}  {s[:22]}", font=f_body, fill=0)
+                y += 55
+
+        y += 30
+        draw.line([(cal_x, y), (width - margin, y)], fill=180, width=2)
+        y += 30
+        draw.text((cal_x, y), "明日行程", font=f_sub, fill=0)
+        y += 65
+        if not tomorrow_ev:
+            draw.text((cal_x, y), "明日無排定行程", font=f_body, fill=100)
+        else:
+            for t, s in tomorrow_ev[:5]:
+                draw.text((cal_x, y), f"{t}  {s[:22]}", font=f_body, fill=0)
+                y += 55
+    else:
+        # 直式：上方天氣，下方行事曆
+        draw.text((margin, 165), "嘉義市天氣", font=f_sub, fill=60)
+        draw.text((margin, 220), f"{weather['temp']}°C", font=f_huge, fill=0)
+        draw.text((380, 245), weather["desc"], font=f_title, fill=0)
+        draw.text((380, 325), f"體感 {weather['feels']}°C ｜ {weather['min']}°-{weather['max']}°C ｜ 降雨 {weather['rain']}%", font=f_body, fill=40)
+
+        draw.line([(margin, 410), (width - margin, 410)], fill=0, width=3)
+
+        y = 450
+        draw.text((margin, y), "今日行程", font=f_sub, fill=0)
+        y += 65
+        if not today_ev:
+            draw.text((margin, y), "今日無排定行程", font=f_body, fill=100)
+            y += 60
+        else:
+            for t, s in today_ev[:9]:
+                draw.text((margin, y), f"{t}  {s[:26]}", font=f_body, fill=0)
+                y += 58
+
+        y += 40
+        draw.line([(margin, y), (width - margin, y)], fill=180, width=2)
+        y += 35
+        draw.text((margin, y), "明日行程", font=f_sub, fill=0)
+        y += 65
+        if not tomorrow_ev:
+            draw.text((margin, y), "明日無排定行程", font=f_body, fill=100)
+        else:
+            for t, s in tomorrow_ev[:7]:
+                draw.text((margin, y), f"{t}  {s[:26]}", font=f_body, fill=0)
+                y += 58
+
+    img.save(filename)
+
+if __name__ == "__main__":
+    w = get_weather()
+    t_ev, tm_ev = get_events()
+    draw_dashboard(1680, 1264, "dashboard_landscape.png", w, t_ev, tm_ev)
+    draw_dashboard(1264, 1680, "dashboard_portrait.png", w, t_ev, tm_ev)
