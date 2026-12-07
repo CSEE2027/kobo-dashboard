@@ -45,7 +45,13 @@ jobs:
         run: |
           git config --global user.name "github-actions"
           git config --global user.email "github-actions@github.com"
-          git add dashboard_landscape.png dashboard_portrait.png schedule_landscape.png index.html zones.txt
-          git diff --staged --quiet || git commit -m "Update dashboard"
-          git pull --rebase origin main
-          git push
+          # 先跟上遠端最新版本，再只放入這次產生的檔案（圖片都是重新產生的，以本次為準）
+          for i in 1 2 3; do
+            git fetch origin main
+            git reset --mixed origin/main
+            git add dashboard_landscape.png dashboard_portrait.png schedule_landscape.png index.html zones.txt
+            git diff --staged --quiet && break
+            git commit -m "Update dashboard"
+            git push origin HEAD:main && break
+            sleep 5
+          done
