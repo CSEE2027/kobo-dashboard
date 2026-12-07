@@ -1,17 +1,80 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-  <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="3600">
-  <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #ffffff; text-align: center; overflow: hidden; }
-    img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; margin: 0 auto; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOBO ARCHIVE DASHBOARD</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;overflow:hidden}
+#box{position:relative;width:100%;margin:0 auto}
+#board{display:block;width:100%;height:auto}
+.z{position:absolute;display:block;background:transparent;-webkit-tap-highlight-color:rgba(0,0,0,0)}
+#msg{display:none;position:absolute;left:50%;top:50%;width:360px;margin-left:-180px;margin-top:-50px;line-height:100px;
+ background:#000;color:#fff;font:bold 40px sans-serif;text-align:center;border-radius:50px}
+</style>
 </head>
 <body>
-  <img id="board" src="" alt="dashboard">
-  <script>
-    document.getElementById("board").src = "dashboard_landscape.png?t=" + new Date().getTime();
-  </script>
+<div id="box">
+  <img id="board" alt="dashboard">
+  <div id="zones"></div>
+  <div id="msg">更新中…</div>
+</div>
+<script>
+var ZONES = {"main": [{"act": "refresh", "r": [90.51, 87.61, 6.96, 9.77]}, {"act": "schedule", "r": [81.88, 5.3, 12.97, 43.69]}], "schedule": [{"act": "back", "r": [3.09, 87.6, 7.44, 9.13]}, {"act": "refresh", "r": [3.09, 3.27, 7.44, 6.83]}]};
+var SRC = {main: "dashboard_landscape.png", schedule: "schedule_landscape.png"};
+var AUTO_BACK = 60 * 1000;
+var cur = "main", backTimer = null;
+
+function stamp() { return Math.floor(new Date().getTime() / 60000); }
+function $(id) { return document.getElementById(id); }
+
+function fit() {
+  // 圖片比例跟螢幕不同時，以高度為準置中
+  var box = $("box"), vw = window.innerWidth, vh = window.innerHeight, ratio = 1.32911;
+  if (vw * ratio > vh) { box.style.width = Math.floor(vh / ratio) + "px"; }
+  else { box.style.width = vw + "px"; }
+}
+
+function drawZones(name) {
+  var html = "", z = ZONES[name] || [];
+  for (var i = 0; i < z.length; i++) {
+    var r = z[i].r;
+    html += '<a class="z" href="#" data-act="' + z[i].act + '" style="left:' + r[0] + '%;top:' + r[1] +
+            '%;width:' + r[2] + '%;height:' + r[3] + '%"></a>';
+  }
+  $("zones").innerHTML = html;
+  var links = $("zones").getElementsByTagName("a");
+  for (var j = 0; j < links.length; j++) {
+    links[j].onclick = function () { act(this.getAttribute("data-act")); return false; };
+  }
+}
+
+function show(name, force) {
+  cur = name;
+  $("msg").style.display = "block";
+  $("board").src = SRC[name] + "?t=" + (force ? new Date().getTime() : stamp());
+  drawZones(name);
+  if (backTimer) { clearTimeout(backTimer); backTimer = null; }
+  if (name === "schedule") { backTimer = setTimeout(function () { show("main"); }, AUTO_BACK); }
+}
+
+function act(a) {
+  if (a === "schedule") show("schedule");
+  else if (a === "back") show("main");
+  else if (a === "refresh") {
+    $("msg").style.display = "block";
+    // 整頁重新載入，連按鈕位置一起更新
+    window.location.replace(window.location.pathname + "?r=" + new Date().getTime() + (cur === "schedule" ? "#schedule" : ""));
+  }
+}
+
+$("board").onload = function () { $("msg").style.display = "none"; };
+$("board").onerror = function () { $("msg").innerHTML = "載入失敗，請重整"; };
+window.onresize = fit;
+fit();
+show(window.location.hash === "#schedule" ? "schedule" : "main", true);
+// 每小時自動重整一次（行程頁會先回主畫面）
+setTimeout(function () { window.location.replace(window.location.pathname + "?r=" + new Date().getTime()); }, 3600 * 1000);
+</script>
 </body>
 </html>

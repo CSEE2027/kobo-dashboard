@@ -3,3 +3,4 @@ Pillow
 icalendar
 recurring-ical-events
 pytz
+playwright
