@@ -2,10 +2,13 @@
 
 Kobo Libra H2O 桌曆（KOBO ARCHIVE DASHBOARD）。GitHub Actions 每小時產圖，Kobo 瀏覽器開 `index.html` 顯示。
 
-## 畫面
-- **主畫面** `dashboard_landscape.png`：日期、天氣、月曆（只顯示有行程的小黑點），不顯示行程內容
-- **行程頁** `schedule_landscape.png`：今日 / 明日 / 近期（第 3～8 天）
-- `dashboard_portrait.png`：未旋轉的主畫面，方便在電腦上預覽
+## 畫面（v3 極簡顆粒系列）
+- **首頁** `dashboard_landscape.png`：日期、天氣四格、月曆（只用橫條標示有行程的日子，不顯示內容）
+- **天氣** `weather_landscape.png`：今天詳細資料＋未來三天（顆粒越深越可能下雨）
+- **我的行程** `schedule_landscape.png`：今日、明日、近期（第 3～8 天）
+- `dashboard_portrait.png`：未旋轉的首頁，方便在電腦上預覽
+- `zones.txt`：三頁頁尾按鈕的點擊範圍，Kobo 端腳本使用
+- 字型：`fonts/Archivo-VariableFont.ttf`（SIL OFL，見 `fonts/OFL.txt`）＋系統的 Noto Sans CJK
 
 ## 按鈕（在 Kobo 上點）
 | 位置 | 動作 |

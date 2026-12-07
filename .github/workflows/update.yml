@@ -49,7 +49,7 @@ jobs:
           for i in 1 2 3; do
             git fetch origin main
             git reset --mixed origin/main
-            git add dashboard_landscape.png dashboard_portrait.png schedule_landscape.png index.html zones.txt
+            git add dashboard_landscape.png dashboard_portrait.png weather_landscape.png schedule_landscape.png index.html zones.txt
             git diff --staged --quiet && break
             git commit -m "Update dashboard"
             git push origin HEAD:main && break
