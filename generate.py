@@ -365,8 +365,8 @@ def build_weather(w):
                   small("Next 3 days", 22) + small("濃淡 = 降雨機率")])]
     b.append(f'<div style="position:absolute;left:64px;top:196px;width:560px;z-index:3;display:flex;flex-direction:column;gap:4px">'
              f'<span style="{WIDE};font-size:60px;line-height:1.05">Weather<br>this week</span>'
-             f'<div style="display:flex;align-items:baseline;gap:22px;margin-top:40px"><span style="{WIDE};font-size:210px;line-height:0.9">{w["temp"]}°</span>'
-             f'<span style="font-size:56px;font-weight:900">{E(w["desc"])}</span></div></div>')
+             f'<span style="{WIDE};font-size:210px;line-height:0.9;margin-top:40px">{w["temp"]}°</span>'
+             f'<span style="font-size:52px;font-weight:900;white-space:nowrap">{E(w["desc"])}</span></div>')
 
     def block(lines, top):
         return (f'<div style="position:absolute;left:64px;top:{top}px;width:520px;z-index:3;display:flex;flex-direction:column">'
