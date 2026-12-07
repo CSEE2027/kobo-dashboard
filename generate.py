@@ -33,6 +33,10 @@ WMO_CODES = {
     61: "小雨", 63: "中雨", 65: "大雨", 80: "短暫陣雨", 81: "陣雨",
     82: "強陣雨", 95: "雷陣雨", 96: "雷陣雨", 99: "強雷陣雨"
 }
+# 標籤更名：ICAL_URL 裡的標籤寫反時在這裡對調，不必重設 Secret
+#   左邊是 ICAL_URL 裡寫的名稱，右邊是要顯示的名稱
+LABEL_RENAME = {"CS": "生活", "生活": "CS"}
+
 WD_ZH = ["一", "二", "三", "四", "五", "六", "日"]
 WD_EN = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 MON_EN = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
@@ -120,6 +124,7 @@ def get_events(days=8):
         if not line:
             continue
         label, url = (s.strip() for s in line.split("|", 1)) if "|" in line else ("行程", line)
+        label = LABEL_RENAME.get(label, label)
         if not url.startswith("http"):
             continue
         try:
