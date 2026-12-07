@@ -342,13 +342,14 @@ def build_main(w, month_days):
              f'<span style="width:40px;height:12px;border-radius:6px;background:#000"></span>有行程</span></div>'
              + mini_cal(month_days) + '</div>')
 
-    def cell(label, val, sub):
-        return (f'<div style="border-top:3px solid #000;padding:12px 0 8px;display:flex;flex-direction:column;gap:2px;min-width:0">'
+    def cell(label, val, sub, bg=None):
+        tint = f"background:{bg};padding:12px 16px 8px;" if bg else "padding:12px 0 8px;"
+        return (f'<div style="border-top:3px solid #000;{tint}display:flex;flex-direction:column;gap:2px;min-width:0">'
                 f'{small(label)}<span style="{WIDE};font-size:50px;line-height:1.05">{E(str(val))}</span>'
                 f'<span style="font-size:24px;font-weight:700">{E(sub)}</span></div>')
     b.append('<div style="position:absolute;left:1010px;top:760px;width:606px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));'
              'column-gap:32px;row-gap:14px;z-index:3">'
-             + cell("Now 現在", f"{w['temp']}°", w["desc"]) + cell("Feels 體感", f"{w['feels']}°", f"溫差 {w['min']}–{w['max']}°")
+             + cell("Now 現在", f"{w['temp']}°", w["desc"]) + cell("Feels 體感", f"{w['feels']}°", f"溫差 {w['min']}–{w['max']}°", bg="#eeeeee")
              + cell("Air 空氣", aqi, f"{w['aqi_level']} · 降雨 {w['rain']}%") + cell("Sun 日出日落", w["sunrise"], f"日落 {w['sunset']}")
              + '</div>')
     b.append(footer([finfo("Last update · Auto 1H", f"UPD {NOW.strftime('%H:%M')}"),
