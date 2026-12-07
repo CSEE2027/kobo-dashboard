@@ -539,6 +539,19 @@ setTimeout(function () { window.location.replace(window.location.pathname + "?r=
 """
 
 
+def write_zones_txt(zones):
+    """給 Kobo 端 fbink 腳本用：每行「頁面 動作 左 上 右 下」，單位是旋轉後圖片的像素"""
+    iw, ih = (H, W) if ROTATE in (90, 270) else (W, H)
+    lines = []
+    for page_name, zs in zones.items():
+        for z in zs:
+            l, t, w_, h_ = z["r"]
+            lines.append(f"{page_name} {z['act']} {round(l * iw / 100)} {round(t * ih / 100)} "
+                         f"{round((l + w_) * iw / 100)} {round((t + h_) * ih / 100)}")
+    with open("zones.txt", "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
 def write_index(zones):
     ratio = (W / H) if ROTATE in (90, 270) else (H / W)  # 高 / 寬
     s = (INDEX_TMPL.replace("__ZONES__", json.dumps(zones, ensure_ascii=False))
@@ -560,4 +573,5 @@ if __name__ == "__main__":
         "schedule": (build_schedule(by_day), "schedule_landscape.png", None),
     })
     write_index(zones)
+    write_zones_txt(zones)
     print("完成：", json.dumps(zones, ensure_ascii=False))

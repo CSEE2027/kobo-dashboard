@@ -1,0 +1,4 @@
+main refresh 1144 1472 1232 1636
+main schedule 1035 89 1199 823
+schedule back 39 1472 133 1625
+schedule refresh 39 55 133 170
