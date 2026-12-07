@@ -2,8 +2,13 @@ name: Update Kobo Dashboard
 
 on:
   schedule:
-    - cron: '0 * * * *'
+    # 避開整點（GitHub 整點排程常延遲或被跳過）；另由 Google Apps Script 每小時觸發一次當備援
+    - cron: '17 * * * *'
   workflow_dispatch:
+
+# 同時被觸發時排隊執行，避免互相覆蓋
+concurrency:
+  group: dashboard
 
 permissions:
   contents: write
@@ -42,4 +47,5 @@ jobs:
           git config --global user.email "github-actions@github.com"
           git add dashboard_landscape.png dashboard_portrait.png schedule_landscape.png index.html zones.txt
           git diff --staged --quiet || git commit -m "Update dashboard"
+          git pull --rebase origin main
           git push
