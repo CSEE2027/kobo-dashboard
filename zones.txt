@@ -1,4 +1,9 @@
-main refresh 1144 1472 1232 1636
-main schedule 1035 89 1199 823
-schedule back 39 1472 133 1625
-schedule refresh 39 55 133 170
+main schedule 1069 794 1215 1251
+main weather 1069 429 1215 794
+main refresh 1069 64 1215 429
+weather main 1069 794 1215 1251
+weather schedule 1069 429 1215 794
+weather refresh 1069 64 1215 429
+schedule main 1069 794 1215 1251
+schedule weather 1069 429 1215 794
+schedule refresh 1069 64 1215 429
