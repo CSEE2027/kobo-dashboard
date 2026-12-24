@@ -1249,6 +1249,10 @@
       let remaining = 0;
       let isRunning = false;
       let isFinished = false;
+      let isPreparing = false; // 正在唸動作名稱，還沒開始倒數
+      let prepToken = 0;
+      let prepTimer = null;
+      let prepUtter = null; // 保留參照，避免 onend 遺失
       let lastTick = 0;
       let lastBeepSec = null;
       let lastSpokenRep = 0;
@@ -1416,6 +1420,8 @@
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (!AC) return null;
+          // iPhone 開靜音模式時提示音也要聽得到
+          if (navigator.audioSession) navigator.audioSession.type = "playback";
           if (!audioCtx) {
             audioCtx = new AC();
             compressor = audioCtx.createDynamicsCompressor();
@@ -1466,10 +1472,30 @@
         } catch (e) {}
       }
 
+      // 倒數「叮」：高音鈴聲，和數下的人聲區隔
+      function playBell() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [[1760, 0.8, 0.5], [3520, 0.35, 0.3], [5280, 0.15, 0.18]].forEach(function (p) {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = p[0];
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(p[1], now + 0.005);
+          g.gain.exponentialRampToValueAtTime(0.001, now + p[2]);
+          osc.connect(g);
+          g.connect(compressor);
+          osc.start(now);
+          osc.stop(now + p[2] + 0.02);
+        });
+      }
+
       function playSound(type) {
         if (!state.soundEnabled) return;
         if (type === "countdown") {
-          playTone(880, 0, 0.16, 0.72);
+          playBell();
         } else if (type === "work") {
           playTone(587.33, 0, 0.14, 0.75);
           playTone(783.99, 0.11, 0.14, 0.75);
@@ -1485,17 +1511,44 @@
         }
       }
 
-      function speak(text, mode) {
+      function stopSpeech() {
         try {
-          if (!state.speechEnabled && mode !== "force") return;
-          if (!window.speechSynthesis) return;
-          if (mode !== "queue") window.speechSynthesis.cancel();
+          const s = window.speechSynthesis;
+          if (s && (s.speaking || s.pending)) s.cancel();
+        } catch (e) {}
+      }
+
+      function speak(text, mode, onDone) {
+        try {
+          if (!state.speechEnabled && mode !== "force") return false;
+          if (!window.speechSynthesis) return false;
+          if (mode !== "queue") stopSpeech();
           const u = new SpeechSynthesisUtterance(text);
           u.lang = "zh-TW";
           u.volume = 1.0;
           u.rate = 1.08;
+          if (onDone) {
+            prepUtter = u;
+            u.onend = onDone;
+            u.onerror = onDone;
+          }
           window.speechSynthesis.speak(u);
-        } catch (e) {}
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // 唸給耳朵聽的名稱：拿掉英文與括號符號
+      function spokenName(name) {
+        const s = String(name || "")
+          .replace(/[(（][^)）]*[A-Za-z][^)）]*[)）]/g, "")
+          .replace(/[A-Za-z][A-Za-z'’.-]*/g, "")
+          .replace(/[【】()（）\/／]/g, "，")
+          .replace(/\s+/g, "")
+          .replace(/，+/g, "，")
+          .replace(/^，|，$/g, "");
+        return s || "下一個動作";
       }
 
       function numToZh(n) {
@@ -1576,6 +1629,7 @@
       // Timer Core
       function resetWorkout() {
         applyTheme();
+        cancelPrep();
         isRunning = false;
         isFinished = false;
         timeline = buildTimeline();
@@ -1590,29 +1644,55 @@
         renderMain();
       }
 
+      function cancelPrep() {
+        prepToken++;
+        isPreparing = false;
+        if (prepTimer) clearTimeout(prepTimer);
+        prepTimer = null;
+      }
+
       function announceStep() {
         const step = timeline[stepIndex];
         if (!step) return;
+        cancelPrep();
         lastBeepSec = null;
         lastSpokenRep = 0;
-        if (step.kind === "work") {
-          playSound("work");
-          speak(step.name, "interrupt");
-        } else {
+        if (step.kind !== "work") {
           playSound("rest");
-          speak("休息" + step.seconds + "秒，準備" + (step.nextName || "下一個動作"), "interrupt");
+          speak("休息" + step.seconds + "秒，準備" + spokenName(step.nextName), "interrupt");
+          return;
         }
+
+        // 先唸名稱，再唸「第一下」，唸完才開始倒數
+        playSound("work");
+        const counting = step.type === "reps" && step.reps > 0 && state.voiceCount;
+        const name = spokenName(step.name);
+        const token = prepToken;
+        const begin = function () {
+          if (token !== prepToken) return;
+          cancelPrep();
+          lastTick = Date.now();
+          if (counting) lastSpokenRep = 1;
+          renderMain();
+        };
+        if (!speak(name, "interrupt")) return; // 語音關閉：直接倒數
+        isPreparing = true;
+        speak(counting ? "第一下" : "開始", "queue", begin);
+        // 保險：萬一手機沒有回報唸完，也會自動開始
+        prepTimer = setTimeout(begin, 3000 + name.length * 400);
       }
 
       function toggleStartPause() {
         ensureAudio();
         if (isRunning) {
           isRunning = false;
+          cancelPrep();
+          stopSpeech();
           releaseWakeLock();
           renderMain();
         } else {
           if (isFinished) resetWorkout();
-          const atStart = stepIndex === 0 && Math.abs(remaining - timeline[0].seconds) < 0.05;
+          const atStart = Math.abs(remaining - timeline[stepIndex].seconds) < 0.05;
           isRunning = true;
           lastTick = Date.now();
           requestWakeLock();
@@ -1623,6 +1703,7 @@
 
       function goToStep(idx) {
         if (!timeline.length) return;
+        cancelPrep();
         if (idx < 0) idx = 0;
         if (idx >= timeline.length) {
           isRunning = false;
@@ -1645,7 +1726,7 @@
       }
 
       function tick() {
-        if (!isRunning || isFinished || !timeline.length) return;
+        if (!isRunning || isPreparing || isFinished || !timeline.length) return;
         const now = Date.now();
         const dt = (now - lastTick) / 1000;
         lastTick = now;
@@ -1657,7 +1738,7 @@
         if (step.kind === "work" && step.type === "reps" && step.reps > 0 && state.voiceCount) {
           const elapsed = step.seconds - remaining;
           const interval = step.seconds / step.reps;
-          const repNum = Math.floor((elapsed + interval * 0.35) / interval);
+          const repNum = Math.floor(elapsed / interval + 1e-6) + 1; // 第 1 下在 0 秒，最後一下做完剛好時間到
           if (repNum >= 1 && repNum <= step.reps && repNum > lastSpokenRep) {
             lastSpokenRep = repNum;
             speak("第" + numToZh(repNum) + "下", "queue");
@@ -1762,7 +1843,7 @@
           el.exCue.textContent = step.cue;
           el.equipPill.textContent = "🧘 " + step.equip;
           el.timerDigits.classList.remove("is-rest");
-          el.midBanner.textContent = "下一次動作間休息 " + state.transitionRest + " 秒";
+          el.midBanner.textContent = isPreparing ? "預備…唸完就開始計時" : "下一次動作間休息 " + state.transitionRest + " 秒";
           el.midBanner.classList.remove("is-rest");
           el.btnEditSec.textContent = "✏️ 修改秒數 (" + step.seconds + "s)";
 
