@@ -14,9 +14,9 @@
 :root{--ground:#C3D2F0;--level:#6E95EA;--ink:#111a33;--on:#fff;--veil:rgba(255,255,255,.48);--seg:rgba(17,26,51,.42);--card:#FFFCF5;
   --sheet:#F6F1E6;--box:#FFFCF5;--line:#DDD5C4;--text:#111a33;--soft:#5b647a;--act:#1F4FB8;--warn:#B3341A}
 body.rest{--ground:#F9D3C2;--level:#F2906A;--ink:#2e1208;--seg:rgba(46,18,8,.42)}
-html[data-theme=dark]{color-scheme:dark;--ground:#0B1226;--level:#1D3C8C;--ink:#EDF2FF;--on:#0B1226;--veil:rgba(255,255,255,.13);--seg:rgba(237,242,255,.42);--card:#E6E3DA;
-  --sheet:#10141F;--box:#1A2030;--line:#2E374D;--text:#EDF2FF;--soft:#A3AEC6;--act:#8FB0FF;--warn:#FF9C80}
-html[data-theme=dark] body.rest{--ground:#1D0D07;--level:#8A3817;--ink:#FFEEE5;--on:#1D0D07;--seg:rgba(255,238,229,.42)}
+html[data-theme=dark]{color-scheme:dark;--ground:#04060C;--level:#10214F;--ink:#E4EAFA;--on:#04060C;--veil:rgba(255,255,255,.13);--seg:rgba(237,242,255,.42);--card:#CBC7BC;
+  --sheet:#06080D;--box:#10141D;--line:#252C3B;--text:#EDF2FF;--soft:#A3AEC6;--act:#8FB0FF;--warn:#FF9C80}
+html[data-theme=dark] body.rest{--ground:#0B0502;--level:#4C1D0B;--ink:#FBE6DB;--on:#0B0502;--seg:rgba(255,238,229,.42)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ground);touch-action:manipulation}
 body{color:var(--ink);font-family:-apple-system,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none}
@@ -79,7 +79,7 @@ textarea{width:100%}
 .g3 label{font-size:14px;color:var(--soft)}.g3 input,.g3 select{width:100%;margin-top:3px;color:var(--text)}
 .per{font-size:14px;color:var(--soft)}
 .tog{display:flex;justify-content:space-between;align-items:center;min-height:48px;border-bottom:1px solid var(--line)}.tog input{width:24px;height:24px;min-height:0;accent-color:var(--act)}
-#toast{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);background:var(--text);color:var(--sheet);padding:10px 18px;border-radius:22px;font-weight:700;z-index:9;white-space:nowrap}
+#toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--sheet);padding:10px 18px;border-radius:22px;font-weight:700;z-index:9;white-space:nowrap}
 #keepAwake{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:.01;pointer-events:none}
 @media (prefers-reduced-motion:reduce){#lv{transition:none}}
 </style>
@@ -418,7 +418,7 @@ const darkQ = matchMedia("(prefers-color-scheme: dark)");
 function theme() {
   const d = state.theme === "dark" || (state.theme !== "light" && darkQ.matches), r = document.body.classList.contains("rest");
   document.documentElement.dataset.theme = d ? "dark" : "light";
-  document.querySelector("meta[name=theme-color]").content = d ? (r ? "#1D0D07" : "#0B1226") : (r ? "#F9D3C2" : "#C3D2F0");
+  document.querySelector("meta[name=theme-color]").content = d ? (r ? "#0B0502" : "#04060C") : (r ? "#F9D3C2" : "#C3D2F0");
 }
 let tt; function toast(m) { $("toast").textContent = m; $("toast").hidden = false; clearTimeout(tt); tt = setTimeout(() => $("toast").hidden = true, 2200); }
 
@@ -426,6 +426,8 @@ let tt; function toast(m) { $("toast").textContent = m; $("toast").hidden = fals
 function edited(redraw) {
   save();
   const s = steps[idx], used = s.sec - left; build();
+  const at = steps.findIndex(x => x.ex === s.ex && x.r === s.r && x.work === s.work); // 清單變動後仍停在同一個動作
+  if (at >= 0) idx = at;
   if (idx >= steps.length) { if (running) toggle(); idx = 0; left = steps[0].sec; }
   else if (used < .05 || running === false) left = steps[idx].sec; else left = Math.max(.1, steps[idx].sec - used);
   render(); redraw ? settings() : totals();
@@ -443,11 +445,11 @@ function settings() {
   choices("themes", [["auto", "跟隨手機"], ["light", "淺色"], ["dark", "深色"]], state.theme, v => state.theme = v);
   document.querySelectorAll("[data-k]").forEach(c => c.checked = !!state[c.dataset.k]);
   $("lt").textContent = (m === "core" ? "核心" : "肌力") + "動作";
-  $("list").innerHTML = "";
+  const top = $("set").scrollTop; $("list").innerHTML = "";
   list.forEach((ex, i) => {
     const d = document.createElement("div"); d.className = "ex" + (steps[idx].ex === ex ? " cur" : "");
-    d.innerHTML = '<input class="nmi" aria-label="動作名稱"><div class="g3"><label>秒數<input type="number" inputmode="numeric" min="5" max="300"></label><label>次數，0 為計時<input type="number" inputmode="numeric" min="0" max="100"></label><label>做完休息<input type="number" inputmode="numeric" min="0" max="180"></label></div><div class="row"><span class="per grow"></span><button type="button" class="btn" aria-label="往上移">↑</button><button type="button" class="btn" aria-label="往下移">↓</button><button type="button" class="btn del">刪除</button></div>';
-    const [nm, a, b, c] = d.querySelectorAll("input"), p = d.querySelector(".per"), [up, dn, del] = d.querySelectorAll("button");
+    d.innerHTML = '<input class="nmi" aria-label="動作名稱"><div class="g3"><label>秒數<input type="number" inputmode="numeric" min="5" max="300"></label><label>次數，0 為計時<input type="number" inputmode="numeric" min="0" max="100"></label><label>做完休息<input type="number" inputmode="numeric" min="0" max="180"></label></div><div class="row"><span class="per" style="flex-basis:100%"></span><button type="button" class="btn" aria-label="往上移">↑</button><button type="button" class="btn" aria-label="往下移">↓</button><span class="grow"></span><button type="button" class="btn">複製</button><button type="button" class="btn del">刪除</button></div>';
+    const [nm, a, b, c] = d.querySelectorAll("input"), p = d.querySelector(".per"), [up, dn, dup, del] = d.querySelectorAll("button");
     const lab = () => p.textContent = ex.reps > 0 ? "每下 " + num(per(ex)) + " 秒" : "計時";
     nm.value = ex.name; a.value = ex.seconds; b.value = ex.reps; c.value = ex.rest; lab();
     nm.oninput = () => { ex.name = nm.value || "動作"; edited(); };
@@ -456,9 +458,19 @@ function settings() {
     up.disabled = !i; dn.disabled = i === list.length - 1;
     const swap = j => { [list[i], list[j]] = [list[j], list[i]]; edited(true); };
     up.onclick = () => swap(i - 1); dn.onclick = () => swap(i + 1);
+    // 複製一份接在後面；左右成對的動作整組複製，順序才會是左、右、左、右
+    const root = x => x ? x.pose.replace(/_r$/, "") + plain(x.name) : "", pair = side(ex.name) && [i - 1, i + 1].find(j => list[j] && side(list[j].name) && side(list[j].name) !== side(ex.name) && root(list[j]) === root(ex) && (j < i ? side(ex.name) === "右側" : side(ex.name) === "左側"));
+    dup.setAttribute("aria-label", "複製" + ex.name);
+    dup.onclick = () => {
+      const from = Number.isInteger(pair) ? Math.min(i, pair) : i, n = Number.isInteger(pair) ? 2 : 1;
+      list.splice(from + n, 0, ...clone(list.slice(from, from + n)));
+      edited(true); toast("已複製：" + plain(ex.name) + (n > 1 ? "（左右各一）" : ""));
+      $("list").children[from + n].scrollIntoView({ block: "center", behavior: "smooth" });
+    };
     del.onclick = () => { if (list.length < 2) return toast("至少要留一個動作"); list.splice(i, 1); edited(true); };
     $("list").append(d);
   });
+  $("set").scrollTop = top;
 }
 $("modes").onclick = e => { const m = e.target.dataset.m; if (m && m !== state.mode) { state.mode = m; save(); restart(); } };
 $("go").onclick = toggle; $("skip").onclick = () => { if (!finished) jump(idx + 1); }; $("prev").onclick = back; $("again").onclick = restart;
